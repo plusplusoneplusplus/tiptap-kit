@@ -3,6 +3,12 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Immutable release commit to validate
+        type: string
+        required: true
 permissions:
   contents: read
 jobs:
@@ -15,17 +21,24 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
+          cache: ${{ inputs.ref == '' && 'npm' || '' }}
       - run: npm ci
       - run: npm run build
       - run: npm run test:run
+      - run: npm run test:release
       - run: npm run check:package
-      - run: npm pack --ignore-scripts
+      - run: npm run pack:release
+      - run: npm run check:consumer
       - uses: actions/upload-artifact@v4
         with:
           name: package-${{ matrix.os }}
-          path: '*.tgz'
+          path: |
+            *.tgz
+            package-artifact.json
           if-no-files-found: error

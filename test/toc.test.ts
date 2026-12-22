@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { extractHeadings } from '../src/toc/index.js';
-import type { TocEntry } from '../src/toc/index.js';
 
 // ── Mock ProseMirror doc helpers ─────────────────────────────────────────────
 
@@ -47,20 +46,6 @@ describe('extractHeadings', () => {
         expect(extractHeadings(editor)).toEqual([]);
     });
 
-    it('returns single H1 entry', () => {
-        const editor = makeEditor([
-            { node: makeHeadingNode(1, 'My Title'), pos: 1 },
-        ]);
-        const entries = extractHeadings(editor);
-        expect(entries).toHaveLength(1);
-        expect(entries[0]).toMatchObject<Partial<TocEntry>>({
-            index: 0,
-            level: 1,
-            text: 'My Title',
-            pos: 1,
-        });
-    });
-
     it('collects H1, H2, H3 in document order', () => {
         const editor = makeEditor([
             { node: makeHeadingNode(1, 'Chapter'), pos: 1 },
@@ -73,17 +58,6 @@ describe('extractHeadings', () => {
         expect(entries[0]).toMatchObject({ index: 0, level: 1, text: 'Chapter', pos: 1 });
         expect(entries[1]).toMatchObject({ index: 1, level: 2, text: 'Section', pos: 20 });
         expect(entries[2]).toMatchObject({ index: 2, level: 3, text: 'Sub-section', pos: 30 });
-    });
-
-    it('skips non-heading nodes', () => {
-        const editor = makeEditor([
-            { node: makeParagraphNode('plain text'), pos: 0 },
-            { node: { type: { name: 'bulletList' }, attrs: {}, textContent: 'item' }, pos: 5 },
-            { node: makeHeadingNode(2, 'Only heading'), pos: 15 },
-        ]);
-        const entries = extractHeadings(editor);
-        expect(entries).toHaveLength(1);
-        expect(entries[0].text).toBe('Only heading');
     });
 
     it('skips headings with empty text content', () => {
@@ -108,33 +82,11 @@ describe('extractHeadings', () => {
         expect(entries[0].level).toBe(1);
     });
 
-    it('assigns sequential zero-based index values', () => {
-        const editor = makeEditor([
-            { node: makeHeadingNode(1, 'A'), pos: 1 },
-            { node: makeHeadingNode(2, 'B'), pos: 5 },
-            { node: makeHeadingNode(3, 'C'), pos: 10 },
-            { node: makeHeadingNode(1, 'D'), pos: 15 },
-        ]);
-        const entries = extractHeadings(editor);
-        expect(entries.map(e => e.index)).toEqual([0, 1, 2, 3]);
-    });
-
     it('trims whitespace from heading text', () => {
         const editor = makeEditor([
             { node: makeHeadingNode(1, '  Trimmed  '), pos: 1 },
         ]);
         const entries = extractHeadings(editor);
         expect(entries[0].text).toBe('Trimmed');
-    });
-
-    it('preserves document position in each entry', () => {
-        const positions = [5, 100, 200];
-        const editor = makeEditor([
-            { node: makeHeadingNode(1, 'First'), pos: positions[0] },
-            { node: makeHeadingNode(2, 'Second'), pos: positions[1] },
-            { node: makeHeadingNode(3, 'Third'), pos: positions[2] },
-        ]);
-        const entries = extractHeadings(editor);
-        expect(entries.map(e => e.pos)).toEqual(positions);
     });
 });

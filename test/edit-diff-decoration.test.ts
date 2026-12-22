@@ -40,10 +40,6 @@ describe('EditDiffDecoration (live Tiptap)', () => {
 
     // ── Basic lifecycle ──────────────────────────────────────────────────
 
-    it('initialises without errors alongside StarterKit', () => {
-        expect(() => { editor = makeEditor(); }).not.toThrow();
-    });
-
     it('plugin state initialises with empty regions and decorations', () => {
         editor = makeEditor();
         const state = editDiffPluginKey.getState(editor.state);

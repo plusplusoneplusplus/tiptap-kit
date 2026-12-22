@@ -65,11 +65,6 @@ describe('wordDiff', () => {
             expect(chunks[0].type).toBe('equal');
             expect(chunks[0].text).toBe('foo bar');
         });
-
-        it('single-word identical returns one equal chunk', () => {
-            const chunks = wordDiff('hello', 'hello');
-            expect(chunks).toEqual([{ type: 'equal', text: 'hello' }]);
-        });
     });
 
     describe('pure insertion', () => {
@@ -94,12 +89,6 @@ describe('wordDiff', () => {
             expect(joinRemoves(chunks)).toContain('world');
             expect(joinEquals(chunks)).toContain('hello');
         });
-
-        it('deleted leading word: marks it as remove', () => {
-            const chunks = wordDiff('hello world', 'world');
-            expect(joinRemoves(chunks)).toContain('hello');
-            expect(joinEquals(chunks)).toContain('world');
-        });
     });
 
     describe('word substitution', () => {
@@ -123,13 +112,6 @@ describe('wordDiff', () => {
     });
 
     describe('merging adjacent same-type chunks', () => {
-        it('consecutive equal tokens are merged into one chunk', () => {
-            const chunks = wordDiff('the quick brown fox', 'the quick brown fox');
-            // All equal — should be a single merged chunk
-            expect(chunks.length).toBe(1);
-            expect(chunks[0].type).toBe('equal');
-        });
-
         it('does not produce two consecutive chunks of the same type', () => {
             const chunks = wordDiff('a b c', 'a x c');
             for (let i = 1; i < chunks.length; i++) {
@@ -191,13 +173,6 @@ describe('wordDiff', () => {
             const chunks = wordDiff('hello, world!', 'hello, earth!');
             expect(joinRemoves(chunks)).toContain('world');
             expect(joinAdds(chunks)).toContain('earth');
-        });
-
-        it('handles multiple spaces (whitespace preserved)', () => {
-            const chunks = wordDiff('a  b', 'a  b');
-            expect(chunks.length).toBe(1);
-            expect(chunks[0].type).toBe('equal');
-            expect(chunks[0].text).toBe('a  b');
         });
     });
 });

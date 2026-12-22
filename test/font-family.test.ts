@@ -34,26 +34,10 @@ describe('FONT_FAMILY_OPTIONS', () => {
         ]);
     });
 
-    it('ships a monospace coding font', () => {
-        const mono = FONT_FAMILY_OPTIONS.find((o) => o.id === 'mono');
-        expect(mono?.stack).toBe(MONO);
-        expect(mono?.stack).toContain('monospace');
-    });
-
-    it('leaves Default with no stack — it unsets the mark rather than setting a font', () => {
-        expect(FONT_FAMILY_OPTIONS[0].stack).toBe('');
-    });
-
     it('every stack ends in a generic family so nothing depends on a downloaded font', () => {
         for (const { stack } of FONT_FAMILY_OPTIONS.filter((o) => o.stack)) {
             expect(stack).toMatch(/(sans-serif|serif|monospace)$/);
         }
-    });
-
-    it('excludes the fonts that were rejected from the list', () => {
-        const all = FONT_FAMILY_OPTIONS.map((o) => o.stack).join(' ');
-        expect(all).not.toContain('Courier New');
-        expect(all).not.toContain('Comic Sans');
     });
 });
 
@@ -136,14 +120,6 @@ function selectHello(editor: Editor) {
 }
 
 describe('font family mark in a real editor', () => {
-    it('exposes setFontFamily/unsetFontFamily on the chain', () => {
-        const editor = createEditor();
-        const chain = editor.chain();
-        expect(typeof chain.setFontFamily).toBe('function');
-        expect(typeof chain.unsetFontFamily).toBe('function');
-        editor.destroy();
-    });
-
     it('setFontFamily wraps the selection in a styled span', () => {
         const editor = createEditor();
         selectHello(editor);

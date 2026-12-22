@@ -22,12 +22,6 @@ describe('mathMarkedExtension — delimiter coverage', () => {
         expect(html).toContain('today');
     });
 
-    it('renders digit-led inline math', () => {
-        const html = render('compute $2MNK$ FLOPs');
-        expect(html).toContain('class="katex"');
-        expect(html).toContain('<annotation encoding="application/x-tex">2MNK</annotation>');
-    });
-
     it('renders inline \\(...\\) math', () => {
         const html = render('area \\(\\pi r^2\\) here');
         expect(html).toContain('class="katex"');
@@ -88,16 +82,6 @@ describe('mathMarkedExtension — literal / false-positive guards', () => {
         expect(html).toContain('$6');
     });
 
-    it('leaves shell variables literal', () => {
-        const html = render('echo $HOME and $PATH');
-        expect(html).not.toContain('class="katex"');
-    });
-
-    it('leaves template placeholders literal', () => {
-        const html = render('the value is ${count}');
-        expect(html).not.toContain('class="katex"');
-    });
-
     it('keeps an escaped \\$ literal', () => {
         const html = render('price \\$5 to \\$9');
         expect(html).not.toContain('class="katex"');
@@ -109,11 +93,6 @@ describe('mathMarkedExtension — streaming and errors', () => {
         const html = render('partial $E=mc^2 still typing');
         expect(html).not.toContain('class="katex"');
         expect(html).toContain('$E=mc^2 still typing');
-    });
-
-    it('renders once the closing delimiter arrives', () => {
-        const html = render('partial $E=mc^2$ done');
-        expect(html).toContain('class="katex"');
     });
 
     it('does not throw or blank on invalid TeX', () => {

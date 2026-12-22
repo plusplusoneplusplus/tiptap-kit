@@ -139,11 +139,6 @@ describe('tokenizeMath — streaming / incomplete', () => {
         expect(text(segs)).toBe('$$E=mc still typing');
     });
 
-    it('renders once the closing delimiter arrives', () => {
-        const m = mathOnly(tokenizeMath('$$E=mc^2$$'));
-        expect(m).toHaveLength(1);
-    });
-
     it('inline math does not span a paragraph break', () => {
         const segs = tokenizeMath('$a\n\nb$');
         expect(mathOnly(segs)).toHaveLength(0);

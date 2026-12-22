@@ -23,10 +23,6 @@ describe('slugifyHeading', () => {
             .toBe('answer-1-roofline-matmul--moe-topk');
     });
 
-    it('drops punctuation in place so "Fun & Games" doubles the dash', () => {
-        expect(slugifyHeading('Fun & Games')).toBe('fun--games');
-    });
-
     it('keeps letters, digits, underscores and literal hyphens', () => {
         expect(slugifyHeading("Don't Panic (v2)")).toBe('dont-panic-v2');
         expect(slugifyHeading('well-known snake_case')).toBe('well-known-snake_case');

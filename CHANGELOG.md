@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+- `createMarkdownCodec().openDocument()` saves Markdown without rewriting the blocks
+  that were not edited. HTML comments, unknown tags, footnotes, link definitions,
+  list markers and escapes in the rest of the file stay as they were.
+- `EditReview` (`/edit-review`) marks what a program changed and lets the user keep
+  or discard each edit.
+- `createHtmlNormalizer` (`/html`).
+- Changed: `htmlToMarkdown` writes `- item` instead of `-   item`, keeps nested lists
+  tight, escapes `<tag>` so it survives a reload, and no longer escapes underscores
+  inside words or brackets that cannot form a link.
+
+## 0.1.0
 
 - Initial public package: framework-agnostic Tiptap extensions and editor helpers,
   with ESM entry points and TypeScript declarations.

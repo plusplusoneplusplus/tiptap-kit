@@ -41,9 +41,10 @@ export const editDiffPluginKey = new PluginKey<EditDiffPluginState>('editDiffDec
 
 // ── Collapsible deleted block widget ──────────────────────────────────────────
 
-const INLINE_DELETE_THRESHOLD = 80;
+/** Longer removals become a collapsible block. */
+export const INLINE_DELETE_THRESHOLD = 80;
 
-function buildDeletedBlock(text: string, key: string): HTMLElement {
+export function createDeletedBlock(text: string, key: string): HTMLElement {
     const wrapper = document.createElement('div');
     wrapper.className = 'edit-diff-deleted-block';
     wrapper.setAttribute('data-key', key);
@@ -96,7 +97,7 @@ function buildDecorations(regions: EditDiffRegion[], doc: any): DecorationSet {
             } else if (chunk.type === 'remove') {
                 const pos = Math.min(cursor, region.to);
                 if (chunk.text.length > INLINE_DELETE_THRESHOLD) {
-                    const widget = buildDeletedBlock(chunk.text, `removed-block-${region.id}-${cursor}`);
+                    const widget = createDeletedBlock(chunk.text, `removed-block-${region.id}-${cursor}`);
                     decorations.push(
                         Decoration.widget(pos, widget, {
                             side: -1,

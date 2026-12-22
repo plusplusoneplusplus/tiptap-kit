@@ -26,6 +26,8 @@ import {
 import { parseIndentAttr } from '../indent/index.js';
 import { escapeHtmlText } from '../html/escape.js';
 import { getHtmlAttr } from './htmlAttrs.js';
+import { openMarkdownDocument, type MarkdownDocument, type MarkdownDocumentOptions } from './markdownDocument.js';
+import { DEFAULT_MARKDOWN_STYLE, type MarkdownStyle } from './markdownStyle.js';
 import { addTableRules } from './tableRules.js';
 
 export interface MarkdownCodecExtension {
@@ -58,9 +60,14 @@ export interface MarkdownCodec {
      * else ends with exactly one newline.
      */
     htmlToMarkdown(html: string): string;
+    /**
+     * Open Markdown for editing so that a save rewrites only the blocks that
+     * were edited. Everything else, including text the editor cannot show (HTML
+     * comments, unknown tags, link definitions), keeps its source text.
+     */
+    openDocument(markdown: string, options: MarkdownDocumentOptions): MarkdownDocument;
 }
 
-// Add ==highlight== syntax support to marked
 // Add ==highlight== syntax support to marked
 const highlightExtension: MarkedExtension = {
     extensions: [
@@ -94,7 +101,58 @@ const highlightExtension: MarkedExtension = {
     ],
 };
 
+/**
+ * Backslash-escape text that Markdown would otherwise read as syntax. Turndown's
+ * default escapes every `_`, `[` and `]`, which litters identifiers, footnote
+ * references and `[!NOTE]` markers with backslashes, and leaves `<tag>` to be
+ * dropped as HTML on the next load.
+ */
+function escapeMarkdown(text: string): string {
+    const linkLike = /\]\s*[([:]|^\s*\[[ xX]\]/.test(text);
+    return text
+        .replace(/\\/g, '\\\\')
+        .replace(/\*/g, '\\*')
+        .replace(/_/g, (match, index: number) =>
+            (/[\p{L}\p{N}]/u.test(text[index - 1] ?? '') && /[\p{L}\p{N}]/u.test(text[index + 1] ?? '') ? match : '\\_'))
+        .replace(/`/g, '\\`')
+        .replace(/[[\]]/g, linkLike ? '\\$&' : '$&')
+        .replace(/<(?=[a-z/!?])/gi, '\\<')
+        .replace(/^([-+=>]|~~~|#{1,6}(?=\s))/, (match) =>
+            (/^[-+]$/.test(match) && !/^[-+](\s|$|-)/.test(text) ? match : `\\${match}`))
+        .replace(/^(\d+)([.)])(?=\s)/, '$1\\$2');
+}
+
 function addCoreRules(turndown: TurndownService): void {
+    turndown.escape = escapeMarkdown;
+
+    // `- item`, with the content of longer items indented to match.
+    turndown.addRule('listItem', {
+        filter: 'li',
+        replacement(content, node, options) {
+            const parent = node.parentNode as Element | null;
+            let prefix = `${options.bulletListMarker} `;
+            if (parent?.nodeName === 'OL') {
+                const start = Number(parent.getAttribute('start') ?? 1);
+                const index = Array.prototype.indexOf.call(parent.children, node);
+                prefix = `${start + index}. `;
+            }
+            const body = content.replace(/^\n+/, '').replace(/\n+$/, '\n').replace(/\n(?=[^\n])/g, `\n${' '.repeat(prefix.length)}`);
+            return prefix + body + (node.nextSibling && !/\n$/.test(body) ? '\n' : '');
+        },
+    });
+
+    // `_` does not open or close emphasis inside a word.
+    turndown.addRule('emphasis', {
+        filter: ['em', 'i'],
+        replacement(content, node, options) {
+            if (!content.trim()) return '';
+            const inWord = /[\p{L}\p{N}]$/u.test(node.previousSibling?.textContent ?? '')
+                || /^[\p{L}\p{N}]/u.test(node.nextSibling?.textContent ?? '');
+            const delimiter = inWord ? '*' : options.emDelimiter;
+            return delimiter + content + delimiter;
+        },
+    });
+
     // Line breaks: <br> → plain \n (avoids trailing-space hard-break syntax on save)
     turndown.addRule('lineBreak', {
         filter: 'br',
@@ -397,10 +455,16 @@ function addLateRules(turndown: TurndownService): void {
  * This strips the <p> wrapper when it's the sole child of <li>.
  */
 function unwrapSingleParagraphListItems(html: string): string {
-    return html.replace(
-        /<li>\s*<p>((?:(?!<\/p>)[\s\S])*)<\/p>\s*<\/li>/gi,
-        (_match, inner: string) => `<li>${inner}</li>`,
-    );
+    return html
+        .replace(
+            /<li>\s*<p>((?:(?!<\/p>)[\s\S])*)<\/p>\s*<\/li>/gi,
+            (_match, inner: string) => `<li>${inner}</li>`,
+        )
+        // The same for an item whose paragraph is followed by a nested list.
+        .replace(
+            /<li>\s*<p>((?:(?!<\/p>)[\s\S])*)<\/p>\s*(?=<[uo]l[\s>])/gi,
+            (_match, inner: string) => `<li>${inner}`,
+        );
 }
 
 // Normalize visually-empty paragraphs to `<p><br></p>` so turndown's blank-node
@@ -525,6 +589,9 @@ function postProcessTaskLists(html: string): string {
     return result;
 }
 
+/** Serialized blocks a codec remembers; past this the cache starts over. */
+const MAX_CACHED_BLOCKS = 5000;
+
 // ── Codec ───────────────────────────────────────────────────────────────────
 
 export function createMarkdownCodec({ extensions = [] }: MarkdownCodecOptions = {}): MarkdownCodec {
@@ -543,32 +610,88 @@ export function createMarkdownCodec({ extensions = [] }: MarkdownCodecOptions = 
     for (const ext of extensions) ext.turndownRules?.(turndown);
     addLateRules(turndown);
 
-    const parse = extensions.reduceRight<(md: string) => string>(
-        (next, ext) => (ext.parse ? (md) => ext.parse!(md, next) : next),
-        (md) => marked.parse(md, { async: false }) as string,
-    );
-    const serialize = extensions.reduceRight<(html: string) => string>(
-        (next, ext) => (ext.serialize ? (html) => ext.serialize!(html, next) : next),
-        (html) =>
-            turndown
-                .turndown(preprocessEmptyParagraphs(unwrapSingleParagraphListItems(html)))
-                .replace(/\n*$/, '\n'),
-    );
+    const renderMarkdown = (markdown: string) => marked.parse(markdown, { async: false }) as string;
+    /** The whole Markdown → HTML conversion around `render`, which does the Markdown parsing. */
+    const toHtml = (markdown: string, render: (markdown: string) => string) => {
+        const parse = extensions.reduceRight<(md: string) => string>(
+            (next, ext) => (ext.parse ? (md) => ext.parse!(md, next) : next),
+            render,
+        );
+        return sanitizeInlineStyles(
+            normalizeColgroupWidths(
+                stripCodeBlockTrailingNewline(stripNbspParagraphPlaceholders(postProcessTaskLists(parse(markdown)))),
+            ),
+        );
+    };
+
+    const renderBlocks = (body: string) => {
+        const blocks: Array<{ raw: string; type: string; html: string }> = [];
+        let offset = 0;
+        for (const token of marked.lexer(body)) {
+            // marked returns no token for some link definitions; their lines are kept as one.
+            let start = offset;
+            while (start < body.length && !body.startsWith(token.raw, start)) {
+                const lineEnd = body.indexOf('\n', start);
+                start = lineEnd < 0 ? body.length : lineEnd + 1;
+            }
+            if (start > offset) blocks.push({ raw: body.slice(offset, start), type: 'def', html: '' });
+            blocks.push({ raw: token.raw, type: token.type, html: marked.parser([token]) });
+            offset = start + token.raw.length;
+        }
+        if (offset < body.length) blocks.push({ raw: body.slice(offset), type: 'def', html: '' });
+        return blocks;
+    };
+
+    const serializeHtml = (html: string, style: MarkdownStyle = DEFAULT_MARKDOWN_STYLE) => {
+        // Turndown reads these when a rule runs, and conversion is synchronous.
+        Object.assign(turndown.options, {
+            bulletListMarker: style.bullet,
+            emDelimiter: style.emphasis,
+            strongDelimiter: style.strong,
+            fence: style.fence,
+            hr: style.rule,
+        });
+        return turndown
+            .turndown(preprocessEmptyParagraphs(unwrapSingleParagraphListItems(html)))
+            .replace(/\n+$/, '');
+    };
+    /** The whole HTML → Markdown conversion around `render`, which writes the Markdown. */
+    const toMarkdown = (html: string, render: (html: string) => string) =>
+        extensions.reduceRight<(html: string) => string>(
+            (next, ext) => (ext.serialize ? (value) => ext.serialize!(value, next) : next),
+            render,
+        )(html);
+
+    // Every save serializes each block; only edited ones change between saves.
+    const serialized = new Map<string, string>();
+    const serializeCached = (html: string, style: MarkdownStyle) => {
+        const key = `${Object.values(style).join(' ')}\n${html}`;
+        let markdown = serialized.get(key);
+        if (markdown === undefined) {
+            if (serialized.size >= MAX_CACHED_BLOCKS) serialized.clear();
+            markdown = serializeHtml(html, style);
+            serialized.set(key, markdown);
+        }
+        return markdown;
+    };
 
     return {
         markdownToHtml(markdown) {
-            if (!markdown) return '';
-            return sanitizeInlineStyles(
-                normalizeColgroupWidths(
-                    stripCodeBlockTrailingNewline(stripNbspParagraphPlaceholders(postProcessTaskLists(parse(markdown)))),
-                ),
-            );
+            return markdown ? toHtml(markdown, renderMarkdown) : '';
         },
         htmlToMarkdown(html) {
             if (!html) return '';
             // Tiptap returns `<p></p>` for an empty document
             if (/^<p>\s*<\/p>$/i.test(html.trim())) return '';
-            return serialize(html);
+            return toMarkdown(html, (value) => `${serializeHtml(value)}\n`);
+        },
+        openDocument(markdown, options) {
+            return openMarkdownDocument({
+                toHtml,
+                toMarkdown,
+                serialize: serializeCached,
+                renderBlocks,
+            }, markdown, options);
         },
     };
 }

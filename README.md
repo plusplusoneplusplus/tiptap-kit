@@ -37,12 +37,47 @@ const html = codec.markdownToHtml('# Hello\n\n**Write something.**');
 const markdown = codec.htmlToMarkdown(html);
 ```
 
+To edit an existing file, open it as a document instead. A save then rewrites
+only the blocks that were edited; everything else keeps its source text, including
+what the editor cannot show (HTML comments, unknown tags, link definitions):
+
+```ts
+import { createHtmlNormalizer } from '@plusplusoneplusplus/tiptap-kit/html';
+
+const file = codec.openDocument(source, { normalizeHtml: createHtmlNormalizer(editor) });
+editor.commands.setContent(file.html);
+const saved = file.toMarkdown(editor.getHTML()); // === source until something is edited
+```
+
+`toMarkdown` parses its result again to check it, so call it when saving rather
+than on every keystroke.
+
 Use this in a browser or an environment with a DOM. Feed `html` to
 `editor.commands.setContent()` and convert `editor.getHTML()` when saving.
 The codec supports GFM tables and task lists and preserves richer formatting as
 HTML where Markdown has no equivalent. Pass `{ extensions: [...] }` to add
 host-specific parse/serialize rules. Rendering untrusted Markdown requires the
 host's own sanitization policy.
+
+## Reviewing edits
+
+`EditReview` lets the user keep or discard each change a program made. Apply the
+new content, then pass the earlier document:
+
+```ts
+import { EditReview } from '@plusplusoneplusplus/tiptap-kit/edit-review';
+
+const previous = editor.state.doc;
+editor.commands.setContent(changedHtml);
+editor.commands.startEditReview(previous);
+```
+
+Each edit gets a Keep and a Discard button. `keepAllEdits`, `discardAllEdits` and
+`focusEdit` cover the rest, and `onEditsChange` reports what is still open. Tiptap
+React's stylesheet includes the styles. When more changes arrive during a review,
+start from `getEditReviewBase(editor.state)` to cover both. To give discarded
+blocks their earlier Markdown back, pass that text to `openDocument` as
+`previousVersions`.
 
 ## Import paths
 
@@ -54,6 +89,7 @@ host's own sanitization policy.
 | `/text-anchor`, `/comment-anchoring`, `/comment-mark` | Text anchors and comment marks |
 | `/toc`, `/history`, `/scroll`, `/link`, `/html` | Editor and rendering helpers |
 | `/edit-diff` | Word diffs and editor decorations |
+| `/edit-review` | Keep or discard programmatic changes one by one |
 | `/front-matter` | YAML front-matter parsing and composition |
 | `/markdown` | Markdown/HTML codec |
 | `/math` | KaTeX rendering and Markdown math extensions |

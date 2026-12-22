@@ -1,6 +1,6 @@
 {
   "name": "@plusplusoneplusplus/tiptap-kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Framework-agnostic Tiptap extensions and editor helpers (indent, tables, text style, comments, TOC, edit diffs, front matter, Markdown codec)",
   "type": "module",
   "sideEffects": false,
@@ -82,6 +82,10 @@
     "./edit-diff": {
       "types": "./dist/edit-diff/index.d.ts",
       "import": "./dist/edit-diff/index.js"
+    },
+    "./edit-review": {
+      "types": "./dist/edit-review/index.d.ts",
+      "import": "./dist/edit-review/index.js"
     },
     "./front-matter": {
       "types": "./dist/front-matter/index.d.ts",

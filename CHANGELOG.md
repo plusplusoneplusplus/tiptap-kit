@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0
+## 0.1.1
 
 - `createMarkdownCodec().openDocument()` saves Markdown without rewriting the blocks
   that were not edited. HTML comments, unknown tags, footnotes, link definitions,

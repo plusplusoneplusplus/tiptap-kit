@@ -97,7 +97,16 @@ export function openMarkdownDocument(
     const renderBody = (body: string) => host.renderBlocks(body).map((block) => block.html).join('');
     const html = text ? host.toHtml(text, renderBody) : '';
 
-    const elementsOf = (source: string) => topLevelElements(normalizeHtml(host.toHtml(source, renderBody)));
+    /** Elements of rendered HTML as a save sees them: through the editor, then the codec extensions. */
+    const savedElements = (rendered: string) => {
+        let body = normalizeHtml(rendered);
+        host.toMarkdown(body, (html) => {
+            body = html;
+            return '';
+        });
+        return topLevelElements(body);
+    };
+    const elementsOf = (source: string) => savedElements(host.toHtml(source, renderBody));
     const serializeAll = (elements: string[], style: MarkdownStyle) =>
         elements.map((el) => host.serialize(el, style)).join('\n\n');
 
@@ -136,9 +145,9 @@ export function openMarkdownDocument(
 
         const style = detectMarkdownStyle(body);
         const key = (el: string) => host.serialize(el, style);
-        const base = topLevelElements(normalizeHtml(host.toHtml(text, renderBody)));
+        const base = elementsOf(text);
         const perBlock = split.map((blockHtml) => {
-            const elements = topLevelElements(normalizeHtml(blockHtml));
+            const elements = savedElements(blockHtml);
             // A schema never yields an empty document, so nothing comes back as one empty paragraph.
             const isNothing = elements.length === 1 && EMPTY_PARAGRAPH.test(elements[0])
                 && !EMPTY_PARAGRAPH.test(blockHtml.trim());

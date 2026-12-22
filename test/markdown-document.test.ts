@@ -229,4 +229,14 @@ describe('htmlToMarkdown', () => {
         expect(htmlToMarkdown('<p>[!NOTE] and [^1]</p>')).toBe('[!NOTE] and [^1]\n');
         expect(htmlToMarkdown('<p>1. not a list</p>')).toBe('1\\. not a list\n');
     });
+
+    it('keeps a block that a codec extension rewrites before serializing', () => {
+        const strong: MarkdownCodecExtension = {
+            name: 'strong-as-placeholder',
+            serialize: (html, next) => next(html.replace(/<strong>(.*?)<\/strong>/g, '<em>$1</em>')),
+        };
+        const { editor, save } = open('__strong_text__ here\n\nold\n', [strong]);
+        replaceText(editor, 'old', 'new');
+        expect(save()).toBe('__strong_text__ here\n\nnew\n');
+    });
 });

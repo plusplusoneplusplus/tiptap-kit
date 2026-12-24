@@ -24,9 +24,11 @@ describe('mermaid loader', () => {
     });
 
     it('resolves at once when the runtime is already loaded', async () => {
-        vi.stubGlobal('mermaid', { initialize: vi.fn(), run: vi.fn() });
+        const initialize = vi.fn();
+        vi.stubGlobal('mermaid', { initialize, run: vi.fn() });
         const { ensureMermaid } = await freshLoader();
         await expect(ensureMermaid()).resolves.toBeUndefined();
+        expect(initialize).toHaveBeenCalledWith(expect.objectContaining({ securityLevel: 'strict' }));
         expect(mermaidScripts()).toHaveLength(0);
     });
 
@@ -42,7 +44,7 @@ describe('mermaid loader', () => {
         vi.stubGlobal('mermaid', { initialize, run: vi.fn() });
         mermaidScripts()[0].onload?.(new Event('load'));
         await first;
-        expect(initialize).toHaveBeenCalledWith(expect.objectContaining({ startOnLoad: false, theme: 'dark' }));
+        expect(initialize).toHaveBeenCalledWith(expect.objectContaining({ startOnLoad: false, theme: 'dark', securityLevel: 'strict' }));
     });
 
     it('lets a later call retry after the script fails to load', async () => {
@@ -67,7 +69,7 @@ describe('mermaid loader', () => {
         document.documentElement.setAttribute('data-theme', 'light');
         vi.stubGlobal('matchMedia', () => ({ matches: true }));
         applyMermaidTheme();
-        expect(initialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'default' }));
+        expect(initialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'default', securityLevel: 'strict' }));
 
         document.documentElement.removeAttribute('data-theme');
         applyMermaidTheme();

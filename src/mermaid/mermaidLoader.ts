@@ -1,6 +1,7 @@
 /**
  * Lazy loader for the mermaid.js browser runtime. Mermaid is fetched once from
- * the CDN as a global script, so hosts need no npm dependency on it.
+ * the CDN as a global script, so hosts need no npm dependency on it. Diagram text
+ * is untrusted, so the security level is always `strict`.
  */
 
 const MERMAID_CDN = 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';
@@ -26,7 +27,7 @@ function initializeRuntime(runtime: MermaidRuntime): void {
     runtime.initialize({
         startOnLoad: false,
         theme: isDarkTheme() ? 'dark' : 'default',
-        securityLevel: 'loose',
+        securityLevel: 'strict',
         flowchart: { useMaxWidth: false, htmlLabels: true, curve: 'basis' },
         fontSize: 14,
     });
@@ -44,6 +45,8 @@ let mermaidLoadPromise: Promise<void> | null = null;
 export function ensureMermaid(): Promise<void> {
     const existing = getMermaidRuntime();
     if (existing?.initialize) {
+        // Also when another script loaded it, with settings of its own.
+        initializeRuntime(existing);
         return Promise.resolve();
     }
     if (mermaidLoadPromise) return mermaidLoadPromise;

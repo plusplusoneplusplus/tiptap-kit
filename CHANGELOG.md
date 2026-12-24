@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Changed: `/mermaid` always uses Mermaid's `strict` security level.
+
 ## 0.1.1
 
 - `createMarkdownCodec().openDocument()` saves Markdown without rewriting the blocks

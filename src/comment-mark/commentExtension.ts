@@ -79,6 +79,18 @@ export const CommentExtension = Mark.create<CommentOptions, CommentStorage>({
         ];
     },
 
+    // The span `renderHTML` gives, except that ProseMirror leaves its attributes
+    // alone: a redraw would drop the `comment-active` flash (`/comment-anchoring`).
+    addMarkView() {
+        return ({ HTMLAttributes }) => {
+            const dom = document.createElement('span');
+            for (const [name, value] of Object.entries(HTMLAttributes)) {
+                if (value != null) dom.setAttribute(name, String(value));
+            }
+            return { dom, contentDOM: dom, ignoreMutation: (mutation) => mutation.type === 'attributes' };
+        };
+    },
+
     onSelectionUpdate() {
         const { $from } = this.editor.state.selection;
         const marks = $from.marks();

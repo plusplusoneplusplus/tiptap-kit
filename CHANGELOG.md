@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: a comment opened with `revealCommentThread` keeps its flash with the
+  `prosemirror-view` that newer Tiptap versions bring.
+- `/front-matter` also works with js-yaml 5.
 - Changed: `/mermaid` always uses Mermaid's `strict` security level.
 
 ## 0.1.1

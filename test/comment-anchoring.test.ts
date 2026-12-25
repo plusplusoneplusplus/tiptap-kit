@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { StarterKit } from '@tiptap/starter-kit';
 import {
@@ -9,6 +9,7 @@ import {
     findAnchorInDoc,
     applyCommentMark,
     buildAnchorFromMark,
+    revealCommentThread,
 } from '../src/comment-anchoring/index.js';
 import { CommentExtension } from '../src/comment-mark/index.js';
 
@@ -228,6 +229,25 @@ describe('commentAnchoring', () => {
             const editor = createEditor('<p>Hello world</p>');
             const anchor = buildAnchorFromMark(editor, 'nonexistent');
             expect(anchor).toBeNull();
+            editor.destroy();
+        });
+    });
+
+    describe('revealCommentThread', () => {
+        it('keeps the flash when ProseMirror processes the class change', async () => {
+            Element.prototype.scrollTo = vi.fn() as unknown as typeof Element.prototype.scrollTo;
+            // jsdom has no layout, and ProseMirror measures the selection to scroll to it.
+            Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+            Range.prototype.getBoundingClientRect = () => new DOMRect();
+            const editor = createEditor('<p>Hello <span data-comment-id="t1">world</span></p>');
+            document.body.append(editor.view.dom.parentElement!);
+
+            expect(revealCommentThread(editor, 't1')).toBe(true);
+            await new Promise((resolve) => setTimeout(resolve, 100));
+
+            const span = editor.view.dom.querySelector('span[data-comment-id="t1"]')!;
+            expect(span.classList.contains('comment-active')).toBe(true);
+            expect(editor.getHTML()).toBe('<p>Hello <span data-comment-id="t1">world</span></p>');
             editor.destroy();
         });
     });

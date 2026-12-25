@@ -1,6 +1,6 @@
 {
   "name": "@plusplusoneplusplus/tiptap-kit",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Framework-agnostic Tiptap extensions and editor helpers (indent, tables, text style, comments, TOC, edit diffs, front matter, Markdown codec)",
   "type": "module",
   "sideEffects": false,

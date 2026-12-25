@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - Fixed: a comment opened with `revealCommentThread` keeps its flash with the
   `prosemirror-view` that newer Tiptap versions bring.

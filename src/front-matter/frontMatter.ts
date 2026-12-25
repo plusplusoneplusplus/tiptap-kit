@@ -3,7 +3,7 @@
  * `---` ... `---` (or `...`) block from the body, parse it with js-yaml, and
  * put it back in front of an edited body. Needs the optional `js-yaml` peer.
  */
-import yaml from 'js-yaml';
+import { load } from 'js-yaml';
 
 export interface ParsedFrontMatter {
     raw: string;
@@ -48,7 +48,7 @@ export function parseFrontMatter(markdown: string): FrontMatterParseResult {
     const yamlText = markdown.slice(opening[0].length, closing.index);
 
     try {
-        const parsed = yaml.load(yamlText);
+        const parsed = load(yamlText);
         return {
             kind: 'valid',
             frontMatter: {

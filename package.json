@@ -111,7 +111,7 @@
     "katex": "^0.16.0",
     "marked": "^12.0.0",
     "turndown": "^7.2.4",
-    "js-yaml": "^4.1.0"
+    "js-yaml": "^4.1.0 || ^5.0.0"
   },
   "peerDependenciesMeta": {
     "katex": {
